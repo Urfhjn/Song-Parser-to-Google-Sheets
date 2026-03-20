@@ -259,6 +259,10 @@ def print_upload_summary(appended_song_files):
     print(f"- {song_file['title']}")
 
 
+def has_song_lyrics(song_data):
+  return any(song_data.get(section, "").strip() for section in EXPECTED_SECTIONS)
+
+
 def collect_new_song_rows(song_files, processed_titles, existing_sheet_titles, headers):
   new_rows = []
   appended_song_files = []
@@ -277,6 +281,10 @@ def collect_new_song_rows(song_files, processed_titles, existing_sheet_titles, h
       continue
 
     song_data = parse_song_file(song_file["path"])
+
+    if not has_song_lyrics(song_data):
+      print(f"Warning: No lyrics found for {song_data['Title']}")
+
     new_rows.append([song_data.get(header, "") for header in headers])
     appended_song_files.append(song_file)
     print(f"Processing: {song_data['Title']}")
