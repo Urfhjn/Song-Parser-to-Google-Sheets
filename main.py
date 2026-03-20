@@ -208,15 +208,74 @@ def update_processed_songs(processed_songs, appended_song_files):
 def normalize_title(title):
   return title.strip().lower()
 
-load_dotenv(os.path.join(script_dir, ".env"))
-spreadsheet_key = os.getenv("SPREADSHEET_KEY")
 
-if not spreadsheet_key:
-  raise ValueError("SPREADSHEET_KEY is not set in the .env file.")
-if not os.path.exists(service_path):
-  raise FileNotFoundError(f"Service account file not found at {service_path}")
+def load_settings():
+  load_dotenv(os.path.join(script_dir, ".env"))
+  spreadsheet_key = os.getenv("SPREADSHEET_KEY")
 
-try:
+  if not spreadsheet_key:
+    raise ValueError("SPREADSHEET_KEY is not set in the .env file.")
+
+  if not os.path.exists(service_path):
+    raise FileNotFoundError(f"Service account file not found at {service_path}")
+
+  return spreadsheet_key
+
+
+def get_song_files():
+  return [
+    {
+      "title": os.path.splitext(name)[0],
+      "path": os.path.join(songs_dir, name),
+    }
+    for name in sorted(os.listdir(songs_dir))
+    if name.endswith(".txt")
+  ]
+
+
+def load_processed_songs():
+  with open(processed_path, "r", encoding="utf-8") as file:
+    processed_songs = json.load(file)
+
+  processed_titles = set(normalize_title(title) for title in processed_songs.keys())
+  return processed_songs, processed_titles
+
+
+def get_existing_sheet_titles(worksheet):
+  return set(
+    normalize_title(title)
+    for title in worksheet.col_values(2)[1:]
+    if title.strip()
+  )
+
+
+def collect_new_song_rows(song_files, processed_titles, existing_sheet_titles, headers):
+  new_rows = []
+  appended_song_files = []
+  skipped_existing_sheet_files = []
+
+  for song_file in song_files:
+    normalized_song_title = normalize_title(song_file["title"])
+
+    if normalized_song_title in processed_titles:
+      print(f"Already processed: {song_file['title']}")
+      continue
+
+    if normalized_song_title in existing_sheet_titles:
+      skipped_existing_sheet_files.append(song_file)
+      print(f"Already in sheet: {song_file['title']}")
+      continue
+
+    song_data = parse_song_file(song_file["path"])
+    new_rows.append([song_data.get(header, "") for header in headers])
+    appended_song_files.append(song_file)
+    print(f"Processing: {song_data['Title']}")
+
+  return new_rows, appended_song_files, skipped_existing_sheet_files
+
+
+def main():
+  spreadsheet_key = load_settings()
   scope = ["https://www.googleapis.com/auth/spreadsheets"]
   creds = Credentials.from_service_account_file(service_path, scopes=scope)
   client = gspread.authorize(creds)
@@ -225,46 +284,16 @@ try:
 
   print("Spreadsheet accessed successfully.")
 
-  song_files = [
-      {
-          "title": os.path.splitext(name)[0],
-          "path": os.path.join(songs_dir, name),
-      }
-      for name in sorted(os.listdir(songs_dir))
-      if name.endswith(".txt")
-  ]
-
-  with open(processed_path, "r", encoding="utf-8") as file:
-    processed_songs = json.load(file)
-    processed_titles = set(normalize_title(title) for title in processed_songs.keys())
-
+  song_files = get_song_files()
+  processed_songs, processed_titles = load_processed_songs()
   headers = main_sheet.row_values(1)
-  existing_sheet_titles = set(
-    normalize_title(title)
-    for title in main_sheet.col_values(2)[1:]
-    if title.strip()
+  existing_sheet_titles = get_existing_sheet_titles(main_sheet)
+  new_rows, appended_song_files, skipped_existing_sheet_files = collect_new_song_rows(
+    song_files,
+    processed_titles,
+    existing_sheet_titles,
+    headers,
   )
-  new_rows = []
-  appended_song_files = []
-  skipped_existing_sheet_files = []
-
-  for song_file in song_files:
-    normalized_title = normalize_title(song_file["title"])
-
-    if normalized_title in processed_titles:
-      print(f"Already processed: {song_file['title']}")
-      continue
-
-    if normalized_title in existing_sheet_titles:
-      skipped_existing_sheet_files.append(song_file)
-      print(f"Already in sheet: {song_file['title']}")
-      continue
-
-    if normalized_title not in processed_titles:
-      song_data = parse_song_file(song_file["path"])
-      new_rows.append([song_data.get(header, "") for header in headers])
-      appended_song_files.append(song_file)
-      print(f"Processing: {song_data['Title']}")
 
   appended_count = append_rows_to_table(main_sheet, new_rows)
 
@@ -276,6 +305,8 @@ try:
     update_processed_songs(processed_songs, skipped_existing_sheet_files)
     print(f"Synced {len(skipped_existing_sheet_files)} song(s) already found in the sheet to processed_songs.json.")
 
+try:
+  main()
 except gspread.exceptions.SpreadsheetNotFound:
   print("Spreadsheet not found or not shared with the service account.")
 except Exception as e:
