@@ -30,6 +30,7 @@ def parse_song_file(file_path):
   }
   section_lines = {section: [] for section in EXPECTED_SECTIONS}
   section_order = []
+  unknown_sections = set()
   current_section = None
 
   with open(file_path, "r", encoding="utf-8") as file:
@@ -53,6 +54,7 @@ def parse_song_file(file_path):
           if section_name not in section_order:
             section_order.append(section_name)
         else:
+          unknown_sections.add(section_name)
           current_section = None
         continue
 
@@ -66,6 +68,7 @@ def parse_song_file(file_path):
     song_data["Title"] = os.path.splitext(os.path.basename(file_path))[0]
   
   song_data["FreeWorship"] = "->".join(SONG_MARKERS[section] for section in section_order)
+  song_data["Unknown Sections"] = sorted(unknown_sections)
 
   return song_data
 
@@ -281,6 +284,9 @@ def collect_new_song_rows(song_files, processed_titles, existing_sheet_titles, h
       continue
 
     song_data = parse_song_file(song_file["path"])
+
+    if song_data["Unknown Sections"]:
+      print(f"Warning: Unknown sections in {song_data['Title']}: {', '.join(song_data['Unknown Sections'])}")
 
     if not has_song_lyrics(song_data):
       print(f"Warning: No lyrics found for {song_data['Title']}")
