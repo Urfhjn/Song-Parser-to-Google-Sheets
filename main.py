@@ -10,6 +10,46 @@ service_path = os.path.join(script_dir, "service_account.json")
 songs_dir = os.path.join(script_dir, "Songs")
 processed_path = os.path.join(script_dir, "processed_songs.json")
 
+
+def parse_song_file(file_path):
+  expected_sections = ["Verse1", "PreChorus", "Chorus", "Verse2", "Bridge", "Ending"]
+  song_data = {
+      "Composed by": "",
+      "Title": "",
+      **{section: "" for section in expected_sections},
+  }
+  section_lines = {section: [] for section in expected_sections}
+  current_section = None
+
+  with open(file_path, "r", encoding="utf-8") as file:
+    for raw_line in file:
+      line = raw_line.strip()
+
+      if line.startswith("Composed by:"):
+        song_data["Composed by"] = line.split(":", 1)[1].strip()
+        continue
+
+      if line.startswith("Title:"):
+        song_data["Title"] = line.split(":", 1)[1].strip()
+        continue
+
+      match = re.fullmatch(r"\[(.+?)\]", line)
+      if match:
+        section_name = match.group(1)
+        current_section = section_name if section_name in section_lines else None
+        continue
+
+      if current_section is not None:
+        section_lines[current_section].append(line)
+
+  for section, lines in section_lines.items():
+    song_data[section] = "\n".join(lines).strip()
+
+  if not song_data["Title"]:
+    song_data["Title"] = os.path.splitext(os.path.basename(file_path))[0]
+
+  return song_data
+
 load_dotenv(os.path.join(script_dir, ".env"))
 spreadsheet_key = os.getenv("SPREADSHEET_KEY")
 
@@ -27,19 +67,28 @@ try:
 
   print("Spreadsheet accessed successfully.")
 
-  song_titles = [os.path.splitext(name)[0].lower() for name in os.listdir(songs_dir)]
-  
+  song_files = [
+      {
+          "title": os.path.splitext(name)[0],
+          "path": os.path.join(songs_dir, name),
+      }
+      for name in os.listdir(songs_dir)
+      if name.endswith(".txt")
+  ]
 
   with open(processed_path, "r", encoding="utf-8") as file:
     processed_songs = json.load(file)
     processed_titles = set(title.lower() for title in processed_songs.keys())
 
-  for title in song_titles:
-    if title not in processed_titles:
-      print(f"Processing: {title}")
+
+  for song_file in song_files:
+    if song_file["title"].lower() not in processed_titles:
+      song_data = parse_song_file(song_file["path"])
+      print(f"Processing: {song_data['Title']}")
+      # print(song_data)
 
     else:
-      print(f"Already processed: {title}")
+      print(f"Already processed: {song_file['title']}")
     
 
 except gspread.exceptions.SpreadsheetNotFound:
