@@ -59,7 +59,7 @@ def parse_song_file(file_path):
         section_lines[current_section].append(line)
 
   for section, lines in section_lines.items():
-    song_data[section] = "\n".join(lines).strip()
+    song_data[section] = "\n".join(lines).strip().upper()
 
   if not song_data["Title"]:
     song_data["Title"] = os.path.splitext(os.path.basename(file_path))[0]
