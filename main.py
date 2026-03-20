@@ -107,6 +107,14 @@ def get_table_metadata(worksheet):
   raise ValueError("Worksheet metadata could not be found.")
 
 
+def validate_table_setup(worksheet):
+  table_info = get_table_metadata(worksheet)
+  table = table_info["table"]
+  table_name = table.get("name", "<unnamed table>")
+  print(f"Using Google Sheets table: {table_name}")
+  return table_info
+
+
 def sync_table_range(worksheet, table_info, actual_row_count):
   table = table_info["table"]
   table_range = table["range"]
@@ -164,7 +172,7 @@ def append_rows_to_table(worksheet, rows):
   if not all_values:
     raise ValueError("The worksheet is empty. Add the header row first.")
 
-  table_info = get_table_metadata(worksheet)
+  table_info = validate_table_setup(worksheet)
   table_range = table_info["table"]["range"]
   num_columns = table_range["endColumnIndex"] - table_range["startColumnIndex"]
   normalized_rows = []
