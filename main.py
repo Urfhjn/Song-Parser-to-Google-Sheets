@@ -249,6 +249,16 @@ def get_existing_sheet_titles(worksheet):
   )
 
 
+def print_upload_summary(appended_song_files):
+  if not appended_song_files:
+    print("No songs queued for upload.")
+    return
+
+  print("Songs ready for upload:")
+  for song_file in appended_song_files:
+    print(f"- {song_file['title']}")
+
+
 def collect_new_song_rows(song_files, processed_titles, existing_sheet_titles, headers):
   new_rows = []
   appended_song_files = []
@@ -294,6 +304,7 @@ def main():
     existing_sheet_titles,
     headers,
   )
+  print_upload_summary(appended_song_files)
 
   appended_count = append_rows_to_table(main_sheet, new_rows)
 
