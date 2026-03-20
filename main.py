@@ -13,12 +13,22 @@ processed_path = os.path.join(script_dir, "processed_songs.json")
 
 def parse_song_file(file_path):
   expected_sections = ["Verse1", "PreChorus", "Chorus", "Verse2", "Bridge", "Ending"]
+  song_markers = {
+    "Verse1": "V1",
+    "PreChorus": "PC",
+    "Chorus": "C",
+    "Verse2": "V2",
+    "Bridge": "B",
+    "Ending": "E",
+  }
   song_data = {
       "Composed by": "",
       "Title": "",
+      "FreeWorship": "",
       **{section: "" for section in expected_sections},
   }
   section_lines = {section: [] for section in expected_sections}
+  section_order = []
   current_section = None
 
   with open(file_path, "r", encoding="utf-8") as file:
@@ -36,7 +46,13 @@ def parse_song_file(file_path):
       match = re.fullmatch(r"\[(.+?)\]", line)
       if match:
         section_name = match.group(1)
-        current_section = section_name if section_name in section_lines else None
+        if section_name in section_lines:
+          current_section = section_name
+
+          if section_name not in section_order:
+            section_order.append(section_name)
+        else:
+          current_section = None
         continue
 
       if current_section is not None:
@@ -47,6 +63,8 @@ def parse_song_file(file_path):
 
   if not song_data["Title"]:
     song_data["Title"] = os.path.splitext(os.path.basename(file_path))[0]
+  
+  song_data["FreeWorship"] = "->".join(song_markers[section] for section in section_order)
 
   return song_data
 
@@ -85,7 +103,7 @@ try:
     if song_file["title"].lower() not in processed_titles:
       song_data = parse_song_file(song_file["path"])
       print(f"Processing: {song_data['Title']}")
-      # print(song_data)
+      print(song_data)
 
     else:
       print(f"Already processed: {song_file['title']}")
