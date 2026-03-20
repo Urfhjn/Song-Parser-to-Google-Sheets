@@ -1,7 +1,7 @@
 Composed by: City Harvest
 Title: Come Holy Spirit
 
-[Verse1]
+[Verse 1]
 COME HOLY SPIRIT
 FALL ON ME NOW
 
@@ -18,8 +18,6 @@ MY SOUL
 AND EVERYDAY
 I GROW TO LOVE
 YOU MORE
-
-[PreChorus]
 
 [Chorus]
 I'M REACHING
@@ -40,9 +38,3 @@ YOU FACE TO FACE
 I WORSHIP YOU
 IN SPIRIT
 AND IN TRUTH
-
-[Verse2]
-
-[Bridge]
-
-[Ending]
