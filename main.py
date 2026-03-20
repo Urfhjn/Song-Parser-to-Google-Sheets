@@ -204,6 +204,10 @@ def update_processed_songs(processed_songs, appended_song_files):
     json.dump(dict(sorted(processed_songs.items())), file, indent=2, ensure_ascii=False)
     file.write("\n")
 
+
+def normalize_title(title):
+  return title.strip().lower()
+
 load_dotenv(os.path.join(script_dir, ".env"))
 spreadsheet_key = os.getenv("SPREADSHEET_KEY")
 
@@ -232,27 +236,45 @@ try:
 
   with open(processed_path, "r", encoding="utf-8") as file:
     processed_songs = json.load(file)
-    processed_titles = set(title.lower() for title in processed_songs.keys())
+    processed_titles = set(normalize_title(title) for title in processed_songs.keys())
 
   headers = main_sheet.row_values(1)
+  existing_sheet_titles = set(
+    normalize_title(title)
+    for title in main_sheet.col_values(2)[1:]
+    if title.strip()
+  )
   new_rows = []
   appended_song_files = []
+  skipped_existing_sheet_files = []
 
   for song_file in song_files:
-    if song_file["title"].lower() not in processed_titles:
+    normalized_title = normalize_title(song_file["title"])
+
+    if normalized_title in processed_titles:
+      print(f"Already processed: {song_file['title']}")
+      continue
+
+    if normalized_title in existing_sheet_titles:
+      skipped_existing_sheet_files.append(song_file)
+      print(f"Already in sheet: {song_file['title']}")
+      continue
+
+    if normalized_title not in processed_titles:
       song_data = parse_song_file(song_file["path"])
       new_rows.append([song_data.get(header, "") for header in headers])
       appended_song_files.append(song_file)
       print(f"Processing: {song_data['Title']}")
-
-    else:
-      print(f"Already processed: {song_file['title']}")
 
   appended_count = append_rows_to_table(main_sheet, new_rows)
 
   if appended_count > 0:
     update_processed_songs(processed_songs, appended_song_files)
     print(f"Uploaded {appended_count} song(s) and updated processed_songs.json.")
+
+  if skipped_existing_sheet_files:
+    update_processed_songs(processed_songs, skipped_existing_sheet_files)
+    print(f"Synced {len(skipped_existing_sheet_files)} song(s) already found in the sheet to processed_songs.json.")
 
 except gspread.exceptions.SpreadsheetNotFound:
   print("Spreadsheet not found or not shared with the service account.")
